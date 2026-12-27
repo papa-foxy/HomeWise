@@ -320,9 +320,16 @@
     ];
 
     // VERIFY: Chatbot knowledge base (chat.json)
+    // keywords: word or phrase -> weight. The highest total wins; ties go to the earlier entry.
+    //   100 = the question is about this whatever else it mentions (deposit, work hours)
+    //    40 = building work that must outrank cosmetic topics (extensions, beams)
+    // 10-20 = a part of the house or type of work; 5 = a room; 1 = generic wording
+    // actions: only count for much when one of the entry's keywords also matches,
+    //   so "hack the kitchen wall" is structural but "remove my awning" is not.
     const CHAT_DATA = [
       {
-        keywords: ["wall", "remove", "knock", "hack", "break"],
+        keywords: { "wall": 10, "beam": 40, "column": 40, "pillar": 40, "structural": 40, "load bearing": 40, "load-bearing": 40 },
+        actions: ["remove", "knock", "hack", "break", "demolish", "demolition", "tear down", "take down"],
         zone: "structural-wall",
         answer: "It depends on the wall. A wall that holds up the building (structural) needs written approval from the PBT and an engineer. A light partition wall is usually fine, but tell management first. If you are not sure, treat it as structural until an engineer says otherwise.", // VERIFY
         citation: {
@@ -331,7 +338,7 @@
         }
       },
       {
-        keywords: ["extend", "extension", "floor", "storey", "add room", "roof"],
+        keywords: { "extend": 40, "extension": 40, "storey": 40, "add room": 40, "add a room": 40, "extra room": 40, "add a floor": 40, "add another floor": 40, "extra floor": 40, "roof": 10 },
         zone: "roof-extension",
         answer: "Adding a floor or extending your house is a building addition. You need a plan by a qualified person, an engineer's report, and written approval from the PBT before any work starts.", // VERIFY
         citation: {
@@ -340,7 +347,7 @@
         }
       },
       {
-        keywords: ["permit", "approval", "need", "allowed", "legal"],
+        keywords: { "permit": 1, "approval": 1, "need": 1, "allowed": 1, "legal": 1 },
         zone: null,
         answer: "Any change to the structure needs approval from the PBT. Cosmetic work like painting and tiles usually does not, but you should still inform township management. Use the 3D Home to check each part of your house.", // VERIFY
         citation: {
@@ -349,7 +356,7 @@
         }
       },
       {
-        keywords: ["deposit", "refund", "fee"],
+        keywords: { "deposit": 100, "refund": 100, "fee": 20 },
         zone: null,
         answer: "Most townships ask for a renovation deposit, which is returned after the works are checked. The amount depends on your township, so confirm it with management.", // VERIFY
         citation: {
@@ -358,7 +365,7 @@
         }
       },
       {
-        keywords: ["hour", "time", "noise", "weekend", "sunday", "when"],
+        keywords: { "hour": 100, "noise": 100, "noisy": 100, "weekend": 100, "saturday": 100, "sunday": 100, "public holiday": 100, "time": 5, "when": 5 },
         zone: null,
         answer: "Noisy work is only allowed during set hours, and often not on Sundays and public holidays. Check the exact hours for your township with management.", // VERIFY
         citation: {
@@ -367,7 +374,7 @@
         }
       },
       {
-        keywords: ["gate", "fence", "grille", "porch"],
+        keywords: { "gate": 10, "fence": 10, "grille": 10 },
         zone: "front-gate",
         answer: "Changing your gate or fence usually needs management approval, mainly for height and design. Submit a simple drawing and wait for approval before building.", // VERIFY
         citation: {
@@ -376,7 +383,7 @@
         }
       },
       {
-        keywords: ["contractor", "worker", "hire", "licensed", "electrician", "plumber"],
+        keywords: { "contractor": 10, "worker": 10, "hire": 10, "licensed": 10, "electrician": 10, "plumber": 10 },
         zone: null,
         answer: "Use a licensed contractor, especially for electrical, gas, and structural work. Give management the contractor's name and contact before work starts.", // VERIFY
         citation: {
@@ -385,7 +392,7 @@
         }
       },
       {
-        keywords: ["paint", "tile", "cabinet", "kitchen", "floor tile", "wallpaper"],
+        keywords: { "paint": 15, "repaint": 15, "tile": 15, "cabinet": 15, "wallpaper": 15, "kitchen": 5 },
         zone: "kitchen",
         answer: "Painting, tiles, cabinets, and similar cosmetic work are usually allowed without PBT approval. Inform management, and use a licensed contractor if you move any gas, water, or electrical lines.", // VERIFY
         citation: {
@@ -394,7 +401,7 @@
         }
       },
       {
-        keywords: ["rear", "yard", "wet kitchen", "back of", "extend the kitchen"],
+        keywords: { "extend": 40, "extension": 40, "rear": 10, "yard": 10, "backyard": 10, "wet kitchen": 10, "back of": 10, "at the back": 10, "kitchen": 1 },
         zone: "rear-extension",
         answer: "Extending the back of your house, such as the wet kitchen, is a building addition. Hire a qualified person and an engineer first, and wait for written PBT approval before the contractor starts.", // VERIFY
         citation: {
@@ -403,7 +410,7 @@
         }
       },
       {
-        keywords: ["terrace", "deck", "pergola", "garden", "patio"],
+        keywords: { "terrace": 10, "deck": 20, "pergola": 20, "garden": 10, "patio": 10 },
         zone: "side-terrace",
         answer: "Light landscaping on your side terrace is usually fine. A fixed roof or pergola needs management approval first, and a roofed structure may also need the PBT.", // VERIFY
         citation: {
@@ -412,7 +419,7 @@
         }
       },
       {
-        keywords: ["bathroom", "toilet", "shower", "sanitary"],
+        keywords: { "tile": 15, "toilet": 10, "shower": 10, "sanitary": 10, "bathroom": 5 },
         zone: "bathroom",
         answer: "Replacing bathroom tiles and fittings is usually allowed. Inform management, and use a licensed contractor if you move pipes or redo waterproofing.", // VERIFY
         citation: {
@@ -421,9 +428,27 @@
         }
       },
       {
-        keywords: ["aircond", "air-cond", "air cond", "a/c", "ledge", "awning", "canopy", "carport", "car porch"],
+        keywords: { "awning": 20, "canopy": 20, "canopies": 20, "carport": 20, "car porch": 20, "porch": 10 },
         zone: "car-porch",
-        answer: "Awnings, canopies and outdoor air-conditioner units change the outside of your house, so management usually needs to approve the size and position before you install them.", // VERIFY
+        answer: "Awnings and canopies change the outside of your house, so management usually needs to approve the size, height and design before you install them.", // VERIFY
+        citation: {
+          title: "Township renovation guidelines: external appearance",
+          text: "External changes follow township design and size limits." // VERIFY
+        }
+      },
+      {
+        keywords: { "aircond": 20, "aircon": 20, "air-cond": 20, "air cond": 20, "air conditioner": 20, "air-conditioner": 20, "air conditioning": 20, "a/c": 20, "ac": 20, "ledge": 20 },
+        zone: "ac-ledge",
+        answer: "Adding or moving air-conditioner units changes the outside of your house, so management usually needs to approve the position and size first.", // VERIFY
+        citation: {
+          title: "Township renovation guidelines: external appearance",
+          text: "External changes follow township design and size limits." // VERIFY
+        }
+      },
+      {
+        keywords: { "exterior": 20, "external": 20, "outside": 20, "facade": 20, "window": 20 },
+        zone: "exterior-wall",
+        answer: "Changing the look of the outside of your house, such as colors or window size, usually needs management approval to keep the township look consistent.", // VERIFY
         citation: {
           title: "Township renovation guidelines: external appearance",
           text: "External changes follow township design and size limits." // VERIFY
@@ -439,18 +464,34 @@
       "Can I extend my wet kitchen at the back?"
     ];
 
+    // Whole-word match that also accepts simple endings (tile, tiles, tiling, tiled)
+    function mentions(text, term) {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = term.endsWith('e')
+        ? `${escaped.slice(0, -1)}(?:e|es|ed|ing)`
+        : `${escaped}(?:s|es|ed|ing)?`;
+      return new RegExp(`(?:^|[^a-z])${pattern}(?![a-z])`).test(text);
+    }
+
+    function scoreChatEntry(entry, text) {
+      let score = 0;
+      for (const [term, weight] of Object.entries(entry.keywords)) {
+        if (mentions(text, term)) score += weight;
+      }
+      if ((entry.actions || []).some(term => mentions(text, term))) {
+        score += score > 0 ? 40 : 1;
+      }
+      return score;
+    }
+
     function getAnswer(question) {
-      const q = (question || "").toLowerCase().trim();
+      // "Terrace house" is a house type, not the side terrace
+      const q = (question || "").toLowerCase().replace(/terraced? house/g, 'house').trim();
       let bestMatch = null;
       let highestScore = 0;
 
       for (const item of CHAT_DATA) {
-        let score = 0;
-        for (const kw of item.keywords) {
-          if (q.includes(kw.toLowerCase())) {
-            score += kw.length;
-          }
-        }
+        const score = scoreChatEntry(item, q);
         if (score > highestScore) {
           highestScore = score;
           bestMatch = item;
@@ -462,8 +503,7 @@
           matched: true,
           answer: bestMatch.answer,
           citation: bestMatch.citation,
-          zone: bestMatch.zone,
-          verified: true
+          zone: bestMatch.zone
         };
       }
 
@@ -471,8 +511,7 @@
         matched: false,
         answer: "I couldn't find an exact clause match for that question. Try tapping one of the suggested questions below, or explore the 3D Home model to inspect specific parts of your house.",
         citation: null,
-        zone: null,
-        verified: false
+        zone: null
       };
     }
 
@@ -611,8 +650,7 @@
           sender: 'bot',
           text: "Hello! I'm your HomeWise Assistant. Ask me any question about renovating your home in a Sime Darby Property township, and I'll check the rules and Section 70 of Act 133 for you.",
           citation: null,
-          zone: null,
-          verified: false
+          zone: null
         }
       ],
       isBotTyping: false,
@@ -630,6 +668,10 @@
     /********************************************************************
      * HELPER FUNCTIONS
      ********************************************************************/
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    }
+
     function getZone(zoneId) {
       return ZONES_DATA.find(z => z.id === zoneId) || null;
     }
@@ -3309,7 +3351,7 @@
           text: result.answer,
           citation: result.citation,
           zone: result.zone,
-          verified: result.verified
+          matched: result.matched
         });
         state.isBotTyping = false;
         renderApp();
@@ -3331,9 +3373,9 @@
             <div>
               <h1 class="text-lg sm:text-xl font-bold text-[#e93b30] flex items-center gap-2">
                 <span>HomeWise Rule Assistant</span>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbc76]/25 text-[#1A1A1A] border border-[#E4E1DA]">Clause Cited</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbc76]/25 text-[#1A1A1A] border border-[#E4E1DA]">General guide</span>
               </h1>
-              <p class="text-xs text-[#666666]">Answers backed by Section 70 of Act 133 & township renovation guidelines</p>
+              <p class="text-xs text-[#666666]">Based on Section 70 of Act 133 and sample township guidelines. Confirm the rules before you start work.</p>
             </div>
           </div>
 
@@ -3343,7 +3385,7 @@
                 return `
                   <div class="flex justify-end">
                     <div class="max-w-[82%] bg-[#fbbc76]/25 text-[#1A1A1A] border border-[#E4E1DA] font-semibold rounded-[16px] rounded-tr-xs px-4 py-3 text-sm sm:text-base">
-                      ${msg.text}
+                      ${escapeHtml(msg.text)}
                     </div>
                   </div>
                 `;
@@ -3355,11 +3397,10 @@
               return `
                 <div class="flex justify-start">
                   <div class="max-w-[90%] sm:max-w-[85%] bg-[#FFFFFF] border border-[#E4E1DA] rounded-[16px] rounded-tl-xs p-4 space-y-3">
-                    ${msg.verified ? `
+                    ${msg.matched ? `
                       <div class="flex items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EAF5EF] text-[#2F8F5B] border border-[#2F8F5B]/30">
-                          <span class="w-2 h-2 rounded-full bg-[#2F8F5B]"></span>
-                          Verified Rule Answer
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7F6F3] text-[#1A1A1A] border border-[#E4E1DA]">
+                          General guide: confirm with management or the PBT
                         </span>
                       </div>
                     ` : ''}
